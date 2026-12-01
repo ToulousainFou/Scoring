@@ -17,7 +17,8 @@ env:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Intel : les machines ARM (macos-latest) étaient saturées.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     defaults:
       run:
