@@ -1,0 +1,71 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_NAME: Scoring
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tester le moteur (scores, calibrage, détection)
+        run: |
+          swiftc -O -swift-version 5 Scoring/Core/*.swift Tests/main.swift -o core-tests
+          ./core-tests
+
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+
+      - name: Générer le projet Xcode
+        run: |
+          xcodebuild -version
+          xcodegen generate
+
+      - name: Compiler (Release, sans signature)
+        run: |
+          xcodebuild build \
+            -project "$APP_NAME.xcodeproj" \
+            -scheme "$APP_NAME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Créer le .ipa
+        run: |
+          APP="build/Build/Products/Release-iphoneos/$APP_NAME.app"
+          test -f "$APP/$APP_NAME"
+          plutil -p "$APP/Info.plist"
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry "$APP_NAME.ipa" Payload
+          unzip -l "$APP_NAME.ipa"
+
+      # archive: false => le .ipa est téléchargé tel quel, sans zip autour
+      - name: Publier le .ipa
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.APP_NAME }}.ipa
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

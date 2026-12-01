@@ -1,0 +1,14 @@
+# Généré par XcodeGen
+*.xcodeproj/
+*.xcworkspace/
+
+# Build
+build/
+DerivedData/
+Payload/
+*.ipa
+
+# Divers
+.DS_Store
+xcuserdata/
+core-tests
